@@ -140,9 +140,11 @@ function sanitize(html: string, elements: string[]): DocumentFragment {
     }
     // Safari has no Sanitizer API yet (https://webkit.org/b/303808). Without this branch the
     // library can go.
-    inert.body.innerHTML = html;
-    const names = replaceNames(inert.body);
-    const cleaned = DOMPurify.sanitize(inert.body, {
+    // Read once: an element named "body" can hide it
+    const { body } = inert;
+    body.innerHTML = html;
+    const names = replaceNames(body);
+    const cleaned = DOMPurify.sanitize(body, {
         ALLOWED_TAGS: elements,
         ALLOWED_ATTR: ATTRIBUTES,
         FORBID_CONTENTS: DROPPED,
