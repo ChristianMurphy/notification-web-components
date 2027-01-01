@@ -120,7 +120,8 @@ function restoreNames(cleaned: DocumentFragment, names: readonly string[]): void
 
 function sanitize(html: string, elements: string[]): DocumentFragment {
     // In a document of its own nothing loads or runs before the cleaning is done
-    const container = document.implementation.createHTMLDocument().body;
+    const inert = document.implementation.createHTMLDocument();
+    const container = inert.createElement('div');
     if (hasSanitizer(container)) {
         const replaceWithChildrenElements = unwrapped(container, html, elements);
         container.setHTML(html, {
@@ -139,9 +140,9 @@ function sanitize(html: string, elements: string[]): DocumentFragment {
     }
     // Safari has no Sanitizer API yet (https://webkit.org/b/303808). Without this branch the
     // library can go.
-    container.innerHTML = html;
-    const names = replaceNames(container);
-    const cleaned = DOMPurify.sanitize(container, {
+    inert.body.innerHTML = html;
+    const names = replaceNames(inert.body);
+    const cleaned = DOMPurify.sanitize(inert.body, {
         ALLOWED_TAGS: elements,
         ALLOWED_ATTR: ATTRIBUTES,
         FORBID_CONTENTS: DROPPED,
