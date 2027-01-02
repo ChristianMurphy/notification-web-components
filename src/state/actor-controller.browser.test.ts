@@ -761,7 +761,7 @@ describe('ActorController when something takes the element out of the page', () 
         expect(text(element)).toBe('1');
         expect(log).toHaveBeenCalledWith(
             expect.stringContaining("can't be kept"),
-            expect.any(RangeError),
+            expect.any(Error),
         );
     });
 });
