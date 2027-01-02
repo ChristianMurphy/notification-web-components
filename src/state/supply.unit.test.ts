@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { createActor, setup } from 'xstate';
+import { assign, createActor, setup } from 'xstate';
 import { supply } from './supply';
 
 const machine = setup({
@@ -38,5 +38,19 @@ describe('supply', () => {
         expect(actor.getSnapshot().status).toBe('active');
         actor.send({ type: 'greet' });
         expect(say).toHaveBeenCalledTimes(2);
+    });
+
+    it('logs an async function that fails', async () => {
+        const log = vi.spyOn(console, 'error').mockReturnValue();
+        const failure = new Error('later');
+        const actor = createActor(supply(machine, { say: () => Promise.reject(failure) })).start();
+        actor.send({ type: 'greet' });
+        await vi.waitFor(() => {
+            expect(log).toHaveBeenCalledExactlyOnceWith('The action say failed.', failure);
+        });
+    });
+
+    it('refuses an action of XState, which would do nothing', () => {
+        expect(() => supply(machine, { say: assign({}) })).toThrow('not a plain function');
     });
 });
