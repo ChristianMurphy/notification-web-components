@@ -11,7 +11,9 @@ export type DismissalsEvent =
       }
     | { readonly type: 'dismiss'; readonly key: string }
     /** The host has rendered what is shown. */
-    | { readonly type: 'rendered' };
+    | { readonly type: 'rendered' }
+    /** The host has rendered while it is not in the page, so it doesn't take the focus later. */
+    | { readonly type: 'removed' };
 
 interface DismissalsContext {
     readonly store: DismissalStore;
@@ -92,6 +94,7 @@ export const dismissalsMachine = setup({
                 };
             }),
         },
+        removed: { actions: assign({ focus: -1 }) },
         rendered: {
             guard: ({ context }) => context.focus >= 0,
             actions: [

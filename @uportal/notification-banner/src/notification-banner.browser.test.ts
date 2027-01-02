@@ -224,6 +224,25 @@ describe('notification-banner', () => {
         expect(status.firstElementChild).not.toBe(announced);
     });
 
+    it('does not take the focus when it returns to the page after a dismissal', async () => {
+        server.on(NOTIFICATIONS, () => json([{ title: 'One' }, { title: 'Two' }]));
+        const element = await fixture<NotificationBanner>(
+            '<notification-banner dismissible></notification-banner>',
+        );
+        await vi.waitFor(() => {
+            expect(findAll(element, 'button')).toHaveLength(2);
+        });
+        find(element, 'button').click();
+        element.remove();
+        await element.updateComplete;
+        document.body.append(element);
+        element.notificationIcon = 'exclamation-triangle';
+        await element.updateComplete;
+        expect(findAll(element, 'button')).toHaveLength(1);
+        expect(document.activeElement).toBe(document.body);
+        element.remove();
+    });
+
     it('moves the focus back from the last alert', async () => {
         const element = await banner('dismissible');
         await userEvent.click(find(element, '.alert:nth-of-type(2) button'));

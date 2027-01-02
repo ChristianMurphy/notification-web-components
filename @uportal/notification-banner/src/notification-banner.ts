@@ -246,9 +246,7 @@ export class NotificationBanner extends LitElement {
     }
 
     protected override updated(): void {
-        if (this.isConnected) {
-            this.#shown.send({ type: 'rendered' });
-        }
+        this.#shown.send({ type: this.isConnected ? 'rendered' : 'removed' });
     }
 
     protected override render(): TemplateResult {
