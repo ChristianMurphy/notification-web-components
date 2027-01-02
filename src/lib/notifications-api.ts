@@ -37,12 +37,13 @@ export interface NotificationRequest {
 
 /** Whether both ask for the same, so that there is no need to ask again. */
 export function sameRequest(one: NotificationRequest, other: NotificationRequest): boolean {
+    // Not ===, because a page can set any value, also NaN
     return (
-        one.notificationApiUrl === other.notificationApiUrl &&
-        one.filter === other.filter &&
-        one.userInfoApiUrl === other.userInfoApiUrl &&
-        one.debug === other.debug &&
-        one.tokenOrigins === other.tokenOrigins
+        Object.is(one.notificationApiUrl, other.notificationApiUrl) &&
+        Object.is(one.filter, other.filter) &&
+        Object.is(one.userInfoApiUrl, other.userInfoApiUrl) &&
+        Object.is(one.debug, other.debug) &&
+        Object.is(one.tokenOrigins, other.tokenOrigins)
     );
 }
 

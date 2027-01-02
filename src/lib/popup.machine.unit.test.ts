@@ -109,7 +109,9 @@ describe('popupMachine', () => {
     });
 
     it('listens to the page while it is open', () => {
-        const removed = vi.spyOn(page, 'removeEventListener');
+        const removed = [page, browserWindow].map((target) =>
+            vi.spyOn(target, 'removeEventListener'),
+        );
         const { actor, host, done } = start({ outside: false });
         browserWindow.dispatchEvent(new Event('resize'));
         expect(done()).toEqual([]);
@@ -121,7 +123,9 @@ describe('popupMachine', () => {
         host.outside = true;
         page.dispatchEvent(new Event('pointerdown'));
         expect(actor.getSnapshot().value).toBe('closed');
-        expect(removed).toHaveBeenCalledOnce();
+        for (const spy of removed) {
+            expect(spy).toHaveBeenCalledOnce();
+        }
         browserWindow.dispatchEvent(new Event('resize'));
         expect(done()).toEqual([]);
     });
