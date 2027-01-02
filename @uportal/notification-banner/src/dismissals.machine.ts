@@ -3,23 +3,29 @@ import type { Notification } from '../../../src/lib/notifications-api';
 import { dismissalKey, type DismissalStore } from './dismissals';
 
 export type DismissalsEvent =
-    /** An answer of the API. */
+    /** The last answer of the API, at every update of the host. */
     | {
           readonly type: 'loaded';
           readonly user: string;
           readonly notifications: readonly Notification[];
       }
-    | { readonly type: 'dismiss'; readonly key: string };
+    | { readonly type: 'dismiss'; readonly key: string }
+    /** The host has rendered what is shown. */
+    | { readonly type: 'rendered' };
 
 interface DismissalsContext {
     readonly store: DismissalStore;
     readonly user: string;
+    /** The answer that `shown` comes from. */
+    readonly loaded: readonly Notification[] | undefined;
     /** What the person dismissed here, in case the store can't keep it. */
     readonly dismissed: readonly string[];
     /** The notifications that the person has not dismissed. */
     readonly shown: readonly Notification[];
     /** The one dismissed last, for the announcement. */
     readonly last: Notification | undefined;
+    /** Where the one dismissed last was, until the focus has moved on from there. Then it is -1. */
+    readonly focus: number;
 }
 
 /**
@@ -38,8 +44,17 @@ export const dismissalsMachine = setup({
             const { store, user } = context;
             store.write(user, [...new Set([...store.read(user), key])]);
         },
+        /** The host provides it. */
+        focusDismiss: (_args, _params: { readonly index: number }) => undefined,
     },
     guards: {
+        isNewAnswer: (
+            { context },
+            {
+                user,
+                notifications,
+            }: Pick<DismissalsEvent & { type: 'loaded' }, 'user' | 'notifications'>,
+        ) => notifications !== context.loaded || user !== context.user,
         isEmpty: ({ context }) => context.shown.length === 0,
     },
 }).createMachine({
@@ -47,13 +62,16 @@ export const dismissalsMachine = setup({
     context: ({ input }) => ({
         store: input.store,
         user: '',
+        loaded: undefined,
         dismissed: [],
         shown: [],
         last: undefined,
+        focus: -1,
     }),
     initial: 'empty',
     on: {
         loaded: {
+            guard: { type: 'isNewAnswer', params: ({ event }) => event },
             target: '.showing',
             actions: assign(({ context, event }) => {
                 const samePerson = event.user === context.user;
@@ -65,6 +83,7 @@ export const dismissalsMachine = setup({
                 ];
                 return {
                     user: event.user,
+                    loaded: event.notifications,
                     dismissed,
                     last: samePerson ? context.last : undefined,
                     shown: event.notifications.filter(
@@ -72,6 +91,16 @@ export const dismissalsMachine = setup({
                     ),
                 };
             }),
+        },
+        rendered: {
+            guard: ({ context }) => context.focus >= 0,
+            actions: [
+                {
+                    type: 'focusDismiss',
+                    params: ({ context }) => ({ index: context.focus }),
+                },
+                assign({ focus: -1 }),
+            ],
         },
     },
     states: {
@@ -84,6 +113,9 @@ export const dismissalsMachine = setup({
                         { type: 'remember', params: ({ event }) => event },
                         assign(({ context, event }) => ({
                             dismissed: [...context.dismissed, event.key],
+                            focus: context.shown.findIndex(
+                                (notification) => dismissalKey(notification) === event.key,
+                            ),
                             last: context.shown.find(
                                 (notification) => dismissalKey(notification) === event.key,
                             ),
