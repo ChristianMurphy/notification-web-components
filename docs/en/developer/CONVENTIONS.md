@@ -24,6 +24,34 @@ elements in TypeScript, with their states in XState machines.
 -   Their texts are in English only, as before, except those of the banner's dismiss button. uPortal's components read theirs from the portal's
     message API, which has no keys for these
 
+## State
+
+What a component remembers and what it does to the page are in its XState machines. The element has
+no mutable fields of its own.
+
+-   **Input.** `willUpdate()` sends the properties to the machine at every update. A guard ignores
+    what didn't change. The element doesn't compare anything
+-   **Rendering.** `render()` reads the snapshot, the properties, and the clock for a due date
+-   **Events.** Handlers send events. They decide nothing but what the browser has to know at once,
+    such as `preventDefault()`
+-   **After rendering.** What needs the rendered page, such as moving the focus or opening a dialog,
+    waits for the event `rendered`, which `updated()` sends
+-   **Effects.** The machine names them as actions. Those that need the element's own nodes are
+    provided by the element with `machine.provide()`, and a test of the machine provides others
+-   **Listeners and timers.** They are `fromCallback` actors, which the state that needs them
+    invokes, so they end with that state
+
+Some things to know:
+
+-   When an element moves in the page, `ActorController` restores its actors, and a promise that was
+    not settled starts again. So a request that must not be sent twice is an action, not a
+    `fromPromise` actor. Timers of `after` don't start again, those of a `fromCallback` actor do
+-   A handler of `rendered` changes the context only when something is pending. Otherwise the element
+    would render forever
+-   Some things stay outside a machine. The directive for a body keeps its nodes, because the user may
+    have typed into them. The place of a panel is in its style. All components on a page share the list
+    of wrong `token-origins` that were logged
+
 ## Code Style
 
 `npm run check` checks the formatting, lint rules and types. `npm run fix` corrects what it can.
