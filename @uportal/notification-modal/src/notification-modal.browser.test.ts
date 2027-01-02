@@ -317,6 +317,16 @@ describe('notification-modal', () => {
         element.remove();
     });
 
+    it('moves the focus on when it also moves in the page', async () => {
+        const element = await modal([NEWS, MORE]);
+        await titled(element, 'Snow day');
+        find(element, '.close').click();
+        document.body.append(element);
+        await titled(element, 'More news');
+        expect(element.shadowRoot?.activeElement).toBe(find(element, 'h2'));
+        element.remove();
+    });
+
     it('opens for the notifications of another request', async () => {
         const element = await modal([]);
         await vi.waitFor(() => {

@@ -26,10 +26,7 @@ export type NotificationModalEvent =
     /** The user chose one of the notification's actions, which has this address. */
     | { readonly type: 'answer'; readonly address?: string | null | undefined }
     | { readonly type: 'pointer.down' | 'pointer.up' | 'click'; readonly onBackdrop: boolean }
-    /**
-     * The dialog may not be as it should: the host has rendered or moved in the page, or the
-     * browser closed the dialog.
-     */
+    /** The host has updated, also when it moved in the page or the browser closed the dialog. */
     | { readonly type: 'rendered' };
 
 /** Whether the user has to choose an action, and so can't close the notification. */

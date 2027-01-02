@@ -166,8 +166,9 @@ export class NotificationModal extends LitElement {
 
     override connectedCallback(): void {
         super.connectedCallback();
-        // A move in the page takes an open dialog out of the top layer
-        this.#modal.send({ type: 'rendered' });
+        // A move in the page takes an open dialog out of the top layer. The machine restores it after
+        // the update
+        this.requestUpdate();
     }
 
     protected override willUpdate(): void {
@@ -302,9 +303,9 @@ export class NotificationModal extends LitElement {
         this.#dismiss();
     };
 
-    /** The browser can close the dialog without asking; the machine opens it for the next one. */
+    /** The browser can close the dialog without asking; the machine opens it after the update. */
     readonly #onClose = (): void => {
-        this.#modal.send({ type: 'rendered' });
+        this.requestUpdate();
     };
 
     /** The contents cover the whole dialog, so an event on the dialog itself is on the backdrop. */
