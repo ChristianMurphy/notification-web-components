@@ -317,6 +317,34 @@ describe('notification-modal', () => {
         element.remove();
     });
 
+    it('does not ask again when the page removes it while it sends an answer', async () => {
+        const element = await modal([QUESTION, NEWS]);
+        await titled(element, 'Accept the terms');
+        const home = element.parentElement;
+        server.on('/answer/yes', () => {
+            element.remove();
+            return json({});
+        });
+        find(element, '.action').click();
+        expect(element.isConnected).toBe(false);
+        home?.append(element);
+        await titled(element, 'Snow day');
+        expect(server.urls.filter((url) => url === '/answer/yes')).toHaveLength(1);
+    });
+
+    it('goes on, and logs it, when an answer cannot be sent at all', async () => {
+        const error = vi.spyOn(console, 'error').mockReturnValue();
+        const element = await modal([QUESTION, NEWS]);
+        await titled(element, 'Accept the terms');
+        const failure = new Error('no network');
+        vi.stubGlobal('fetch', () => {
+            throw failure;
+        });
+        await userEvent.click(find(element, '.action'));
+        await titled(element, 'Snow day');
+        expect(error).toHaveBeenCalledExactlyOnceWith('The action sendAnswer failed.', failure);
+    });
+
     it('leaves the focus in a field when it updates', async () => {
         const element = await modal([QUESTION]);
         await titled(element, 'Accept the terms');
