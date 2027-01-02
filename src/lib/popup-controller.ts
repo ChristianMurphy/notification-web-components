@@ -31,20 +31,28 @@ export class PopupController implements ReactiveController {
             popupMachine.provide({
                 actions: {
                     focusButton: () => this.#part('button')?.focus(),
-                    focusItem: (_, { index }) => this.#items().at(index)?.focus(),
+                    focusItem: (_, { index }) => {
+                        this.#focusItem(index);
+                    },
                     keepInWindow: () => {
                         this.#keepInWindow();
                     },
                 },
                 guards: {
-                    isGone: () => this.#part('panel') === null,
                     isOutside: (_, { path }) => {
                         const popup = this.#part('panel')?.parentElement;
                         return popup !== null && popup !== undefined && !path.includes(popup);
                     },
                 },
             }),
-            { selector: ({ context }) => context.openKey },
+            {
+                selector: ({ context }) => context.openKey,
+                effects: {
+                    'item.focus.requested': ({ index }) => {
+                        this.#focusItem(index);
+                    },
+                },
+            },
         );
     }
 
@@ -121,9 +129,16 @@ export class PopupController implements ReactiveController {
         this.close();
     }
 
+    /** What holds while a popup is open, as its content can change at every update. */
     hostUpdated(): void {
-        if (this.#host.isConnected) {
-            this.#popup.send({ type: 'rendered' });
+        if (!this.#host.isConnected || this.#popup.selected === undefined) {
+            return;
+        }
+        if (this.#part('panel') === null) {
+            // The host has other content now, without this popup
+            this.close();
+        } else {
+            this.#keepInWindow();
         }
     }
 
@@ -134,6 +149,11 @@ export class PopupController implements ReactiveController {
 
     #items(): HTMLElement[] {
         return [...(this.#part('panel')?.querySelectorAll<HTMLElement>('[data-popup-item]') ?? [])];
+    }
+
+    /** Counts from the end if the index is negative. */
+    #focusItem(index: number): void {
+        this.#items().at(index)?.focus();
     }
 
     /** Moves a panel that would stick out of the window back into it. */

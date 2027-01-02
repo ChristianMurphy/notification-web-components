@@ -1,4 +1,4 @@
-import { assign, fromCallback, setup } from 'xstate';
+import { assertEvent, assign, fromCallback, setup } from 'xstate';
 import { postTo } from './safe-url';
 
 export type PopupEvent =
@@ -16,8 +16,6 @@ export type PopupEvent =
       }
     /** A key moves the focus to an item. */
     | { readonly type: 'move'; readonly index: number }
-    /** The host has rendered, maybe with other content in the panel. */
-    | { readonly type: 'rendered' }
     | { readonly type: 'pointer.down'; readonly path: readonly EventTarget[] }
     | { readonly type: 'window.resized' };
 
@@ -26,17 +24,17 @@ export type PopupEnd = 'first' | 'last';
 interface PopupContext {
     /** Which of the host's popups is open. */
     readonly openKey: string | undefined;
-    /** The item to focus once the panel is rendered. */
-    readonly focus: PopupEnd | undefined;
 }
 
-/**
- * Opens and closes the popups of an element, one at a time: `closed`, or `open`. What it does to
- * the elements of the popup are actions that the host provides, see popup-controller.ts.
- */
-export const popupMachine = setup({
+/** The first or last item gets the focus once the panel is rendered. */
+interface ItemFocusRequested {
+    readonly type: 'item.focus.requested';
+    readonly index: number;
+}
+
+const popupSetup = setup({
     // oxlint-disable-next-line typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion -- XState reads the machine's types from it
-    types: {} as { context: PopupContext; events: PopupEvent },
+    types: {} as { context: PopupContext; events: PopupEvent; emitted: ItemFocusRequested },
     actors: {
         outside: fromCallback<PopupEvent>(({ sendBack }) => {
             const onPointerdown = (event: PointerEvent): void => {
@@ -54,6 +52,8 @@ export const popupMachine = setup({
         }),
     },
     actions: {
+        // The host provides the next three, which need its elements as they are now: the focus moves
+        // before the panel goes, or between items that are there
         focusButton: () => undefined,
         /** Counts from the end if the index is negative. */
         focusItem: (_args, _params: { readonly index: number }) => undefined,
@@ -70,47 +70,51 @@ export const popupMachine = setup({
         isOutside: (_args, _params: { readonly path: readonly EventTarget[] }) => false,
         returnsFocus: (_, { returnFocus }: { readonly returnFocus?: boolean | undefined }) =>
             returnFocus === true,
-        /** The host no longer renders the panel, for example because it has other content. */
-        isGone: () => false,
-        waitsForFocus: ({ context }) => context.focus !== undefined,
     },
-}).createMachine({
+});
+
+const open = popupSetup.enqueueActions(({ enqueue, event }) => {
+    assertEvent(event, ['toggle', 'open']);
+    enqueue.assign({ openKey: event.key });
+    if (event.focus !== undefined) {
+        enqueue.emit({ type: 'item.focus.requested', index: event.focus === 'first' ? 0 : -1 });
+    }
+});
+
+/**
+ * Opens and closes the popups of an element, one at a time: `closed`, or `open`. What it does to
+ * the elements of the popup are actions and effects of the host, see popup-controller.ts.
+ */
+export const popupMachine = popupSetup.createMachine({
     id: 'popup',
-    context: { openKey: undefined, focus: undefined },
+    context: { openKey: undefined },
     initial: 'closed',
     states: {
         closed: {
             on: {
                 toggle: {
                     target: 'open',
-                    actions: assign(({ event }) => ({ openKey: event.key, focus: event.focus })),
+                    actions: open,
                 },
                 open: {
                     target: 'open',
-                    actions: assign(({ event }) => ({ openKey: event.key, focus: event.focus })),
+                    actions: open,
                 },
             },
         },
         open: {
             invoke: { src: 'outside' },
-            exit: assign({ openKey: undefined, focus: undefined }),
+            exit: assign({ openKey: undefined }),
             on: {
                 toggle: [
                     {
                         guard: { type: 'isOpenKey', params: ({ event }) => event },
                         target: 'closed',
                     },
-                    {
-                        actions: assign(({ event }) => ({
-                            openKey: event.key,
-                            focus: event.focus,
-                        })),
-                    },
+                    { actions: open },
                 ],
                 // Another popup of the host
-                open: {
-                    actions: assign(({ event }) => ({ openKey: event.key, focus: event.focus })),
-                },
+                open: { actions: open },
                 close: [
                     {
                         guard: { type: 'returnsFocus', params: ({ event }) => event },
@@ -131,23 +135,6 @@ export const popupMachine = setup({
                     },
                 ],
                 move: { actions: { type: 'focusItem', params: ({ event }) => event } },
-                rendered: [
-                    { guard: 'isGone', target: 'closed' },
-                    {
-                        guard: 'waitsForFocus',
-                        actions: [
-                            'keepInWindow',
-                            {
-                                type: 'focusItem',
-                                params: ({ context }) => ({
-                                    index: context.focus === 'first' ? 0 : -1,
-                                }),
-                            },
-                            assign({ focus: undefined }),
-                        ],
-                    },
-                    { actions: 'keepInWindow' },
-                ],
                 'pointer.down': {
                     guard: { type: 'isOutside', params: ({ event }) => event },
                     target: 'closed',

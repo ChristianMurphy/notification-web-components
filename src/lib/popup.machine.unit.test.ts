@@ -17,9 +17,9 @@ afterEach(() => {
 });
 
 /** The machine with a host that logs what it is told to do. */
-function start({ panel = true, outside = true } = {}) {
+function start({ outside = true } = {}) {
     const log: string[] = [];
-    const host = { panel, outside };
+    const host = { outside };
     const actor = createActor(
         popupMachine.provide({
             actions: {
@@ -28,9 +28,11 @@ function start({ panel = true, outside = true } = {}) {
                 keepInWindow: () => log.push('place'),
                 post: (_, { address, target }) => log.push(`post ${address} ${target}`),
             },
-            guards: { isGone: () => !host.panel, isOutside: () => host.outside },
+            guards: { isOutside: () => host.outside },
         }),
-    ).start();
+    );
+    actor.on('item.focus.requested', ({ index }) => log.push(`after the render: item ${index}`));
+    actor.start();
     /** What the host was told since the last time. */
     const done = () => log.splice(0);
     const openKey = () => actor.getSnapshot().context.openKey;
@@ -53,23 +55,20 @@ describe('popupMachine', () => {
     });
 
     it.each([
-        ['first', 'item 0'],
-        ['last', 'item -1'],
-    ] as const)('moves the focus to the %s item once, when it is rendered', (focus, item) => {
+        ['first', 'after the render: item 0'],
+        ['last', 'after the render: item -1'],
+    ] as const)('asks for the focus on the %s item', (focus, request) => {
         const { actor, done } = start();
         actor.send({ type: 'open', key: 'a', focus });
-        expect(done()).toEqual([]);
-        actor.send({ type: 'rendered' });
-        expect(done()).toEqual(['place', item]);
-        actor.send({ type: 'rendered' });
-        expect(done()).toEqual(['place']);
+        expect(done()).toEqual([request]);
+        actor.send({ type: 'toggle', key: 'b', focus });
+        expect(done()).toEqual([request]);
     });
 
     it('leaves the focus on the button for a pointer', () => {
         const { actor, done } = start();
         actor.send({ type: 'toggle', key: 'a' });
-        actor.send({ type: 'rendered' });
-        expect(done()).toEqual(['place']);
+        expect(done()).toEqual([]);
         actor.send({ type: 'move', index: 2 });
         expect(done()).toEqual(['item 2']);
     });
@@ -99,15 +98,6 @@ describe('popupMachine', () => {
         expect(done()).toEqual(['button', 'post /read _blank']);
     });
 
-    it('closes when the host no longer renders the panel', () => {
-        const { actor, host, done } = start();
-        actor.send({ type: 'toggle', key: 'a', focus: 'first' });
-        host.panel = false;
-        actor.send({ type: 'rendered' });
-        expect(actor.getSnapshot().value).toBe('closed');
-        expect(done()).toEqual([]);
-    });
-
     it('listens to the page while it is open', () => {
         const removed = [page, browserWindow].map((target) =>
             vi.spyOn(target, 'removeEventListener'),
@@ -133,10 +123,10 @@ describe('popupMachine', () => {
     it('needs no host for its states', () => {
         const actor = createActor(popupMachine).start();
         actor.send({ type: 'open', key: 'a', focus: 'first' });
-        actor.send({ type: 'rendered' });
+        actor.send({ type: 'move', index: 1 });
         page.dispatchEvent(new Event('pointerdown'));
+        browserWindow.dispatchEvent(new Event('resize'));
         expect(actor.getSnapshot().value).toBe('open');
-        expect(actor.getSnapshot().context.focus).toBeUndefined();
         actor.send({ type: 'close', returnFocus: true });
         expect(actor.getSnapshot().value).toBe('closed');
     });
