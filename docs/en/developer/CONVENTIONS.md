@@ -27,13 +27,14 @@ elements in TypeScript, with their states in XState machines.
 ## State
 
 What a component remembers and what it does to the page are in its XState machines. The element has
-no mutable fields of its own.
+no mutable fields of its own, except the store of the banner's dismissals, which tests replace.
 
 -   **Input.** `willUpdate()` sends the properties to the machine at every update. A guard ignores
     what didn't change. The element doesn't compare anything
--   **Rendering.** `render()` reads the snapshot, the properties, and the clock for a due date
--   **Events.** Handlers send events. They decide nothing but what the browser has to know at once,
-    such as `preventDefault()`
+-   **Rendering.** `render()` reads the snapshot and the properties. From outside it reads only the time,
+    for a due date, and the language and the base address of the page
+-   **Events.** Handlers send events. They only decide what needs the event itself, such as
+    `preventDefault()`, the item that a key leads to, or whether the focus has left
 -   **After rendering.** What needs the rendered page, such as moving the focus or opening a dialog,
     waits for the event `rendered`, which `updated()` sends
 -   **Effects.** The machine names them as actions. Those that need the element's own nodes are
