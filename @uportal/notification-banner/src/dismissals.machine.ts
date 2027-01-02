@@ -19,7 +19,8 @@ interface FocusRequested {
 }
 
 interface DismissalsContext {
-    readonly store: DismissalStore;
+    /** A function, because XState saves the context when the element moves, and looks into objects. */
+    readonly store: () => DismissalStore;
     readonly user: string;
     /** The answer that `shown` comes from. */
     readonly loaded: readonly Notification[] | undefined;
@@ -45,7 +46,8 @@ export const dismissalsMachine = setup({
     },
     actions: {
         remember: ({ context }, { key }: { readonly key: string }) => {
-            const { store, user } = context;
+            const { user } = context;
+            const store = context.store();
             store.write(user, [...new Set([...store.read(user), key])]);
         },
     },
@@ -62,7 +64,7 @@ export const dismissalsMachine = setup({
 }).createMachine({
     id: 'dismissals',
     context: ({ input }) => ({
-        store: input.store,
+        store: () => input.store,
         user: '',
         loaded: undefined,
         dismissed: [],
@@ -78,7 +80,7 @@ export const dismissalsMachine = setup({
                 const samePerson = event.user === context.user;
                 const dismissed = [
                     ...new Set([
-                        ...context.store.read(event.user),
+                        ...context.store().read(event.user),
                         ...(samePerson ? context.dismissed : []),
                     ]),
                 ];
