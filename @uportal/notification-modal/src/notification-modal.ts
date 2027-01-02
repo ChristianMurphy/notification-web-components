@@ -8,6 +8,7 @@ import { notificationHtml } from '../../../src/lib/notification-html';
 import { safeAction } from '../../../src/lib/safe-url';
 import { sharedStyles } from '../../../src/lib/shared-styles';
 import { ActorController } from '../../../src/state/actor-controller';
+import { supply } from '../../../src/state/supply';
 import { needsAnswer, notificationModalMachine } from './notification-modal.machine';
 
 /**
@@ -126,11 +127,9 @@ export class NotificationModal extends LitElement {
 
     readonly #modal = new ActorController(
         this,
-        notificationModalMachine.provide({
-            actions: {
-                sendAnswer: (_, { address, redirect }) => {
-                    this.#sendAnswer(address, redirect);
-                },
+        supply(notificationModalMachine, {
+            sendAnswer: (_, { address, redirect }) => {
+                this.#sendAnswer(address, redirect);
             },
         }),
         {

@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { ActorController } from '../state/actor-controller';
+import { supply } from '../state/supply';
 import { popupMachine, type PopupEnd, type PopupMachine } from './popup.machine';
 
 /** Room to leave between a popup and the edge of the window, in px. */
@@ -28,8 +29,16 @@ export class PopupController implements ReactiveController {
         host.addController(this);
         this.#popup = new ActorController(
             host,
-            popupMachine.provide({
-                actions: {
+            supply(
+                popupMachine.provide({
+                    guards: {
+                        isOutside: (_, { path }) => {
+                            const popup = this.#part('panel')?.parentElement;
+                            return popup !== null && popup !== undefined && !path.includes(popup);
+                        },
+                    },
+                }),
+                {
                     focusButton: () => this.#part('button')?.focus(),
                     focusItem: (_, { index }) => {
                         this.#focusItem(index);
@@ -38,13 +47,7 @@ export class PopupController implements ReactiveController {
                         this.#keepInWindow();
                     },
                 },
-                guards: {
-                    isOutside: (_, { path }) => {
-                        const popup = this.#part('panel')?.parentElement;
-                        return popup !== null && popup !== undefined && !path.includes(popup);
-                    },
-                },
-            }),
+            ),
             {
                 selector: ({ context }) => context.openKey,
                 effects: {
