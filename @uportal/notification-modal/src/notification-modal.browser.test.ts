@@ -317,6 +317,24 @@ describe('notification-modal', () => {
         element.remove();
     });
 
+    it('leaves the focus in a field when it updates', async () => {
+        const element = await modal([QUESTION]);
+        await titled(element, 'Accept the terms');
+        const input = find<HTMLInputElement>(element, 'input');
+        input.focus();
+        element.requestUpdate();
+        await element.updateComplete;
+        expect(element.shadowRoot?.activeElement).toBe(input);
+    });
+
+    it('can update while it is not in the page', async () => {
+        const element = await modal([NEWS]);
+        await titled(element, 'Snow day');
+        element.remove();
+        element.requestUpdate();
+        await expect(element.updateComplete).resolves.toBe(true);
+    });
+
     it('moves the focus on when it also moves in the page', async () => {
         const element = await modal([NEWS, MORE]);
         await titled(element, 'Snow day');

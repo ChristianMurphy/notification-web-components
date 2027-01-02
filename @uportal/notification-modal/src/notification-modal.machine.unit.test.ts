@@ -147,11 +147,12 @@ describe('notificationModalMachine with a dialog', () => {
     });
 
     it('closes one notification for each press of the backdrop', async () => {
-        const { actor } = await show(NEWS, LAST);
+        const { actor, done } = await show(NEWS, LAST);
         actor.send({ type: 'pointer.down', onBackdrop: true });
         actor.send({ type: 'click', onBackdrop: true });
         actor.send({ type: 'click', onBackdrop: true });
         expect(actor.getSnapshot().context.queue).toEqual([LAST]);
+        expect(done()).toEqual(['focus']);
     });
 
     it('does not close a notification with actions by a click on the backdrop', async () => {
