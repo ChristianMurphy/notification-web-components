@@ -45,9 +45,9 @@ What the element does in the page depends on which nodes it needs:
 | --- | --- |
 | Something once with the nodes of the next render, such as moving the focus to a new item | The machine emits an event, and the option `effects` has the function for it |
 | Something that holds while a state lasts, such as an open dialog or the place of a panel | `updated()`, or `hostUpdated()` in a controller, which compares the page with the state |
-| Something with the nodes as they are now, such as sending a form that the next render replaces | An action of the machine, which the element provides with `machine.provide()` |
+| Something with the nodes as they are now, such as sending a form that the next render replaces | A named action of the machine, for which the element has a function in `supply()` |
 
-A controller's effects run before `updated()`. When a dialog is not open yet, its focus moves with
+An error in one of these functions is logged, and the machine goes on. A controller's effects run before `updated()`. When a dialog is not open yet, its focus moves with
 the code that opens it.
 
 When an element moves in the page, its actors are restored, and a promise that was not settled starts
