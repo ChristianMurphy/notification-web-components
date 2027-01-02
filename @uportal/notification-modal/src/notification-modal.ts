@@ -128,12 +128,6 @@ export class NotificationModal extends LitElement {
         this,
         notificationModalMachine.provide({
             actions: {
-                openDialog: () => {
-                    this.#openDialog();
-                },
-                // Gives the focus back to where it was
-                closeDialog: () => this.#dialog?.close(),
-                focusHeading: () => this.#dialog?.querySelector('h2')?.focus(),
                 sendAnswer: (_, { address, redirect }) => {
                     this.#sendAnswer(address, redirect);
                 },
@@ -142,6 +136,12 @@ export class NotificationModal extends LitElement {
         {
             input: () => ({ request: this.#request }),
             selector: ({ context }) => context.queue[0],
+            effects: {
+                // When the dialog is open already, see updated()
+                'focus.requested': () => {
+                    this.renderRoot.querySelector('h2')?.focus();
+                },
+            },
         },
     );
 
@@ -162,13 +162,6 @@ export class NotificationModal extends LitElement {
             debug: this.debug,
             tokenOrigins: this.tokenOrigins,
         };
-    }
-
-    override connectedCallback(): void {
-        super.connectedCallback();
-        // A move in the page takes an open dialog out of the top layer. The machine restores it after
-        // the update
-        this.requestUpdate();
     }
 
     protected override willUpdate(): void {
@@ -247,26 +240,21 @@ export class NotificationModal extends LitElement {
         )}`;
     }
 
+    /** The dialog is open while there is a notification, also after the browser closed it. */
     protected override updated(): void {
-        if (this.isConnected) {
-            this.#modal.send({ type: 'rendered' });
-        }
-    }
-
-    get #dialog(): HTMLDialogElement | null {
-        // Nothing is rendered yet when the element connects for the first time
-        return this.shadowRoot?.querySelector('dialog') ?? null;
-    }
-
-    #openDialog(): void {
-        const dialog = this.#dialog;
-        if (dialog === null || dialog.matches(':modal')) {
+        const dialog = this.renderRoot.querySelector('dialog');
+        if (dialog === null || !this.isConnected) {
             return;
         }
-        // Open but not modal: the element moved in the page
-        dialog.close();
-        dialog.showModal();
-        dialog.querySelector('h2')?.focus();
+        if (this.#modal.selected === undefined) {
+            // Gives the focus back to where it was
+            dialog.close();
+        } else if (!dialog.matches(':modal')) {
+            // It can be open but not modal: the element moved in the page
+            dialog.close();
+            dialog.showModal();
+            dialog.querySelector('h2')?.focus();
+        }
     }
 
     /** Sends the fields in the notification to the address of the chosen action. */
@@ -303,7 +291,7 @@ export class NotificationModal extends LitElement {
         this.#dismiss();
     };
 
-    /** The browser can close the dialog without asking; the machine opens it after the update. */
+    /** The browser can close the dialog without asking; updated() opens it again. */
     readonly #onClose = (): void => {
         this.requestUpdate();
     };
