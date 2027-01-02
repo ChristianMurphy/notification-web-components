@@ -203,21 +203,20 @@ describe('notification-icon', () => {
         element.remove();
     });
 
-    it('stays closed when the page removes it at the moment it closes', async () => {
+    it.each(['Escape', 'ArrowDown'])('is closed after the page removed it on %s', async (key) => {
         const element = await bell([READ]);
         const home = element.parentElement;
         await open(element);
         find(element, 'li a').focus();
-        button(element).addEventListener(
-            'focus',
+        // Both keys move the focus, to the button or to the next item
+        element.shadowRoot?.addEventListener(
+            'focusin',
             () => {
                 element.remove();
             },
             { once: true },
         );
-        find(element, 'li a').dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-        );
+        find(element, 'li a').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
         expect(element.isConnected).toBe(false);
         home?.append(element);
         await element.updateComplete;

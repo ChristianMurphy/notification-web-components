@@ -25,7 +25,7 @@ export class PopupController implements ReactiveController {
 
     constructor(host: ReactiveControllerHost & HTMLElement) {
         this.#host = host;
-        // Before the actor's own controller, so that the actor still runs in hostDisconnected
+        // Before the actor's own controller, so that a panel is in its place before the focus moves
         host.addController(this);
         this.#popup = new ActorController(
             host,
@@ -57,6 +57,13 @@ export class PopupController implements ReactiveController {
                 },
             },
         );
+        // After the actor's own controller, which then keeps the event until the host is back. The
+        // actor itself would lose it when the host leaves during one of its actions
+        host.addController({
+            hostDisconnected: () => {
+                this.close();
+            },
+        });
     }
 
     isOpen(key: string): boolean {
@@ -126,10 +133,6 @@ export class PopupController implements ReactiveController {
         ) {
             this.close();
         }
-    }
-
-    hostDisconnected(): void {
-        this.close();
     }
 
     /** What holds while a popup is open, as its content can change at every update. */
