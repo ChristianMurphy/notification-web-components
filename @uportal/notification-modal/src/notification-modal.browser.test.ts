@@ -303,6 +303,20 @@ describe('notification-modal', () => {
         element.remove();
     });
 
+    it('sends an answer once when it moves in the page before the reply', async () => {
+        const { promise, resolve } = Promise.withResolvers<Response>();
+        server.on('/answer/yes', () => promise);
+        const element = await modal([QUESTION, NEWS]);
+        await titled(element, 'Accept the terms');
+        await userEvent.click(find(element, '.action'));
+        await titled(element, 'Snow day');
+        document.body.append(element);
+        await titled(element, 'Snow day');
+        resolve(json({}));
+        expect(server.urls.filter((url) => url === '/answer/yes')).toHaveLength(1);
+        element.remove();
+    });
+
     it('opens for the notifications of another request', async () => {
         const element = await modal([]);
         await vi.waitFor(() => {
