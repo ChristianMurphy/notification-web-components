@@ -87,7 +87,7 @@ describe('notification-banner model: simple paths', () => {
             await previous;
             if (event.type === 'loaded') {
                 resolve(json(event.notifications));
-            } else if (event.type === 'dismiss') {
+            } else {
                 await userEvent.click(find(element, `[aria-label="Dismiss: News ${event.key}"]`));
             }
             await vi.waitFor(() => {

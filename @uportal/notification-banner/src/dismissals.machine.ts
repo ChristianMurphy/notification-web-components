@@ -1,4 +1,4 @@
-import { assign, setup } from 'xstate';
+import { assign, emit, setup } from 'xstate';
 import type { Notification } from '../../../src/lib/notifications-api';
 import { dismissalKey, type DismissalStore } from './dismissals';
 
@@ -9,11 +9,14 @@ export type DismissalsEvent =
           readonly user: string;
           readonly notifications: readonly Notification[];
       }
-    | { readonly type: 'dismiss'; readonly key: string }
-    /** The host has rendered what is shown. */
-    | { readonly type: 'rendered' }
-    /** The host has rendered while it is not in the page, so it doesn't take the focus later. */
-    | { readonly type: 'removed' };
+    | { readonly type: 'dismiss'; readonly key: string };
+
+/** The focus moves on from the notification that was dismissed, once it is gone. */
+interface FocusRequested {
+    readonly type: 'focus.requested';
+    /** Where the notification was. */
+    readonly index: number;
+}
 
 interface DismissalsContext {
     readonly store: DismissalStore;
@@ -26,8 +29,6 @@ interface DismissalsContext {
     readonly shown: readonly Notification[];
     /** The one dismissed last, for the announcement. */
     readonly last: Notification | undefined;
-    /** Where the one dismissed last was, until the focus has moved on from there. Then it is -1. */
-    readonly focus: number;
 }
 
 /**
@@ -40,14 +41,13 @@ export const dismissalsMachine = setup({
         input: { readonly store: DismissalStore };
         context: DismissalsContext;
         events: DismissalsEvent;
+        emitted: FocusRequested;
     },
     actions: {
         remember: ({ context }, { key }: { readonly key: string }) => {
             const { store, user } = context;
             store.write(user, [...new Set([...store.read(user), key])]);
         },
-        /** The host provides it. */
-        focusDismiss: (_args, _params: { readonly index: number }) => undefined,
     },
     guards: {
         isNewAnswer: (
@@ -68,7 +68,6 @@ export const dismissalsMachine = setup({
         dismissed: [],
         shown: [],
         last: undefined,
-        focus: -1,
     }),
     initial: 'empty',
     on: {
@@ -94,17 +93,6 @@ export const dismissalsMachine = setup({
                 };
             }),
         },
-        removed: { actions: assign({ focus: -1 }) },
-        rendered: {
-            guard: ({ context }) => context.focus >= 0,
-            actions: [
-                {
-                    type: 'focusDismiss',
-                    params: ({ context }) => ({ index: context.focus }),
-                },
-                assign({ focus: -1 }),
-            ],
-        },
     },
     states: {
         empty: {},
@@ -114,11 +102,14 @@ export const dismissalsMachine = setup({
                 dismiss: {
                     actions: [
                         { type: 'remember', params: ({ event }) => event },
-                        assign(({ context, event }) => ({
-                            dismissed: [...context.dismissed, event.key],
-                            focus: context.shown.findIndex(
+                        emit(({ context, event }) => ({
+                            type: 'focus.requested' as const,
+                            index: context.shown.findIndex(
                                 (notification) => dismissalKey(notification) === event.key,
                             ),
+                        })),
+                        assign(({ context, event }) => ({
+                            dismissed: [...context.dismissed, event.key],
                             last: context.shown.find(
                                 (notification) => dismissalKey(notification) === event.key,
                             ),

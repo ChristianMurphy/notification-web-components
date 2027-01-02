@@ -58,29 +58,18 @@ describe('dismissalsMachine', () => {
         expect(kept).toEqual({ pat: ['old', 'a', 'b'], sam: ['a'] });
     });
 
-    it('moves the focus once after a dismissal, from where it was', () => {
+    it('asks for the focus to move on from where the dismissed one was', () => {
         const indexes: number[] = [];
-        const actor = createActor(
-            dismissalsMachine.provide({
-                actions: {
-                    focusDismiss: (_, { index }) => {
-                        indexes.push(index);
-                    },
-                },
-            }),
-            { input: { store: { read: () => [], write: () => undefined } } },
-        ).start();
+        const { actor } = start();
+        actor.on('focus.requested', ({ index }) => {
+            indexes.push(index);
+        });
         actor.send({ type: 'loaded', user: 'pat', notifications: [A, B] });
-        actor.send({ type: 'rendered' });
         expect(indexes).toEqual([]);
         actor.send({ type: 'dismiss', key: 'b' });
-        expect(indexes).toEqual([]);
-        actor.send({ type: 'rendered' });
-        actor.send({ type: 'rendered' });
         expect(indexes).toEqual([1]);
         // Also when none is left
         actor.send({ type: 'dismiss', key: 'a' });
-        actor.send({ type: 'rendered' });
         expect(indexes).toEqual([1, 0]);
     });
 
@@ -90,12 +79,7 @@ describe('dismissalsMachine', () => {
         actor.send(answer);
         const before = actor.getSnapshot();
         actor.send(answer);
-        actor.send({ type: 'rendered' });
         expect(actor.getSnapshot()).toBe(before);
-        // Without a host the focus is only forgotten
-        actor.send({ type: 'dismiss', key: 'a' });
-        actor.send({ type: 'rendered' });
-        expect(actor.getSnapshot().context).toMatchObject({ shown: [B], focus: -1 });
         // The same answer for another person is a new one
         actor.send({ ...answer, user: 'sam' });
         expect(actor.getSnapshot().context.shown).toEqual([A, B]);

@@ -193,22 +193,14 @@ export class NotificationBanner extends LitElement {
     /** Where dismissals are kept; tests replace it before the element connects. */
     dismissals: DismissalStore = sessionDismissals;
 
-    readonly #shown = new ActorController(
-        this,
-        dismissalsMachine.provide({
-            actions: {
-                focusDismiss: (_, { index }) => {
-                    this.#focusDismiss(index);
-                },
+    readonly #shown = new ActorController(this, dismissalsMachine, {
+        input: () => ({ store: this.dismissals }),
+        effects: {
+            'focus.requested': ({ index }) => {
+                this.#focusDismiss(index);
             },
-        }),
-        {
-            input: () => ({ store: this.dismissals }),
-            selector: ({ context }) => context,
-            compare: (previous, next) =>
-                previous.shown === next.shown && previous.last === next.last,
         },
-    );
+    });
 
     constructor() {
         super();
@@ -245,10 +237,6 @@ export class NotificationBanner extends LitElement {
         this.#shown.send({ type: 'loaded', user, notifications });
     }
 
-    protected override updated(): void {
-        this.#shown.send({ type: this.isConnected ? 'rendered' : 'removed' });
-    }
-
     protected override render(): TemplateResult {
         if (!this.dismissible) {
             return html`<div class="notification-banner">
@@ -257,7 +245,7 @@ export class NotificationBanner extends LitElement {
                 )}
             </div>`;
         }
-        const { shown, last } = this.#shown.selected;
+        const { shown, last } = this.#shown.snapshot.context;
         // Keyed, so that the alerts below a dismissed one stay and are not announced again
         const counts = new Map<string, number>();
         const key = (notification: Notification): string => {
