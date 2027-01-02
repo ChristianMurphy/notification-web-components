@@ -26,32 +26,36 @@ elements in TypeScript, with their states in XState machines.
 
 ## State
 
-What a component remembers and what it does to the page are in its XState machines. The element has
-no mutable fields of its own, except the store of the banner's dismissals, which tests replace.
+The state of a component is in its XState machines, which it runs through `ActorController`. Both
+follow the pattern of uPortal's own components. An element has no mutable fields, except the store of
+the banner's dismissals, which tests replace.
 
 -   **Input.** `willUpdate()` sends the properties to the machine at every update. A guard ignores
-    what didn't change. The element doesn't compare anything
--   **Rendering.** `render()` reads the snapshot and the properties. From outside it reads only the time,
-    for a due date, and the language and the base address of the page
--   **Events.** Handlers send events. They only decide what needs the event itself, such as
-    `preventDefault()`, the item that a key leads to, or whether the focus has left
--   **After rendering.** What needs the rendered page, such as moving the focus or opening a dialog,
-    waits for the event `rendered`, which `updated()` sends
--   **Effects.** The machine names them as actions. Those that need the element's own nodes are
-    provided by the element with `machine.provide()`, and a test of the machine provides others
--   **Listeners and timers.** They are `fromCallback` actors, which the state that needs them
-    invokes, so they end with that state
+    what didn't change
+-   **Rendering.** `render()` reads the snapshot and the properties. It also reads the time for a due
+    date, and the language and the base address of the page
+-   **Events.** Handlers send events. They only decide what needs the browser's event, such as the
+    next item for a key
+-   **Listeners and timers.** They are `fromCallback` actors. The state that needs one invokes it, and
+    it ends with that state
 
-Some things to know:
+What the element does in the page depends on which nodes it needs:
 
--   When an element moves in the page, `ActorController` restores its actors, and a promise that was
-    not settled starts again. So a request that must not be sent twice is an action, not a
-    `fromPromise` actor. Timers of `after` don't start again, those of a `fromCallback` actor do
--   A handler of `rendered` changes the context only when something is pending. Otherwise the element
-    would render forever
--   Some things stay outside a machine. The directive for a body keeps its nodes, because the user may
-    have typed into them. The place of a panel is in its style. All components on a page share the list
-    of wrong `token-origins` that were logged
+| What it does | Where it belongs |
+| --- | --- |
+| Something once with the nodes of the next render, such as moving the focus to a new item | The machine emits an event, and the option `effects` has the function for it |
+| Something that holds while a state lasts, such as an open dialog or the place of a panel | `updated()`, or `hostUpdated()` in a controller, which compares the page with the state |
+| Something with the nodes as they are now, such as sending a form that the next render replaces | An action of the machine, which the element provides with `machine.provide()` |
+
+A controller's effects run before `updated()`. When a dialog is not open yet, its focus moves with
+the code that opens it.
+
+When an element moves in the page, its actors are restored, and a promise that was not settled starts
+again. A request that must not be sent twice is an action for that reason. A timer of `after` is lost,
+and one in a `fromCallback` actor starts again.
+
+The rest stays outside a machine. The directive for a body keeps its nodes, because the user may have
+typed into them. All components on a page share the list of wrong `token-origins` that were logged.
 
 ## Code Style
 
